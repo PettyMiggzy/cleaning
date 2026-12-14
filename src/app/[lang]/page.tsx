@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { EstimateForm } from "@/components/forms/EstimateForm";
+import { QuoteForm } from "@/components/forms/QuoteForm";
 import { Icon, Sparkle } from "@/components/Icon";
 import { PriceCalculator } from "@/components/PriceCalculator";
 import { GoogleReviews } from "@/components/GoogleReviews";
@@ -153,6 +154,55 @@ export default async function HomePage() {
                 </span>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Free quote ───────────── */}
+      <section className="section relative overflow-hidden bg-lavender" id="quote">
+        <Sparkle className="animate-twinkle absolute top-16 right-[8%] hidden size-6 text-plum-300 lg:block" />
+        <div className="container-x grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:gap-16">
+          <div className="lg:sticky lg:top-32">
+            <Eyebrow>{t("Free Quote", "Cotización gratis")}</Eyebrow>
+            <h2 className="h2 mt-4">
+              {t(
+                <>
+                  See your price, <span className="text-gradient italic">then request your cleaning</span>
+                </>,
+                <>
+                  Vea su precio, <span className="text-gradient italic">luego solicite su limpieza</span>
+                </>,
+              )}
+            </h2>
+            <p className="lead mt-5">
+              {t(
+                "Choose your service, crew and hours to see an instant estimate — or ask for a custom quote for bigger jobs. It takes about a minute and there's no obligation.",
+                "Elija su servicio, equipo y horas para ver un estimado al instante — o pida una cotización personalizada para trabajos más grandes. Toma alrededor de un minuto y no hay compromiso.",
+              )}
+            </p>
+            <CheckList
+              className="mt-7"
+              items={[
+                t("Crew pricing from $100/hr — covers the whole crew", "Tarifas desde $100/hr — cubren a todo el equipo"),
+                t("2-hour minimum, no hidden fees", "Mínimo de 2 horas, sin cargos ocultos"),
+                t("We confirm every detail before scheduling", "Confirmamos cada detalle antes de programar"),
+                t("We speak English & Spanish — Hablamos español", "Hablamos español e inglés — We speak English"),
+              ]}
+            />
+            <p className="mt-7 text-sm text-muted">
+              {t("Rather talk to a person? Call or text", "¿Prefiere hablar con una persona? Llame o envíe un texto al")}{" "}
+              <a href={SITE.phones.primary.tel} className="font-semibold text-plum-700">
+                {SITE.phones.primary.display}
+              </a>{" "}
+              {t("or", "o al")}{" "}
+              <a href={SITE.phones.secondary.tel} className="font-semibold text-plum-700">
+                {SITE.phones.secondary.display}
+              </a>
+              .
+            </p>
+          </div>
+          <div className="reveal">
+            <QuoteForm groups={formGroups} />
           </div>
         </div>
       </section>

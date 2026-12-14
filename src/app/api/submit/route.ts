@@ -57,7 +57,7 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-const TYPES = ["booking", "estimate", "contact", "review"] as const;
+const TYPES = ["booking", "estimate", "quote", "contact", "review"] as const;
 
 export async function POST(req: Request) {
   const ip = clientIp(req.headers);
@@ -170,7 +170,9 @@ export async function POST(req: Request) {
     if (!phoneRaw && !email) errors.phone = m("Please add a phone number or email so we can reply.", "Por favor agregue un teléfono o correo electrónico para que podamos responderle.");
   } else {
     if (!validPhone(phoneRaw)) errors.phone = m("Please enter a valid phone number.", "Por favor ingrese un número de teléfono válido.");
-    if (!EMAIL_RE.test(email)) errors.email = m("Please enter a valid email address.", "Por favor ingrese un correo electrónico válido.");
+    // The quick-quote form only needs a phone number; email is optional there (but must be valid when given).
+    if (type === "quote" ? email && !EMAIL_RE.test(email) : !EMAIL_RE.test(email))
+      errors.email = m("Please enter a valid email address.", "Por favor ingrese un correo electrónico válido.");
   }
 
   const fields: [string, string][] = [];
@@ -220,6 +222,33 @@ export async function POST(req: Request) {
         ["Preferred Language", spanish ? "Español (Spanish)" : "English"],
       );
     }
+  } else if (type === "quote") {
+    const custom = str(fd, "quoteType", 10) === "custom";
+    const zip = str(fd, "zip", 10);
+    if (!service || !service.enabled) errors.service = m("Please choose a cleaning service.", "Por favor elija un servicio de limpieza.");
+    if (!/^\d{5}(-\d{4})?$/.test(zip)) errors.zip = m("Please enter your 5-digit ZIP code.", "Por favor ingrese su código postal de 5 dígitos.");
+    const crew = Number(str(fd, "crew")) as CrewSize;
+    const hours = Number(str(fd, "hours"));
+    if (!custom) {
+      if (![2, 3, 4].includes(crew)) errors.crew = m("Please choose 2, 3 or 4 cleaners.", "Por favor elija 2, 3 o 4 profesionales.");
+      if (!(hours >= 2 && hours <= 10)) errors.hours = m("Please choose at least 2 hours.", "Por favor elija al menos 2 horas.");
+    }
+    if (!Object.keys(errors).length && service) {
+      const est = custom ? null : estimatePrice(crew, hours, service.pricing);
+      if (est) estimateEs = describeEstimate(est, "es");
+      fields.push(
+        ["Quote Type", custom ? "Custom quote" : "Instant hourly estimate"],
+        ["Cleaning Service", service.name],
+        ["Crew Size", est ? `${crew} cleaners` : ""],
+        ["Estimated Hours", est ? `${est.hours}` : ""],
+        ["Estimated Price", est ? describeEstimate(est) : ""],
+        ["ZIP", zip],
+        ["Bedrooms", str(fd, "bedrooms", 8)],
+        ["Bathrooms", str(fd, "bathrooms", 8)],
+        ["Additional Requests", str(fd, "instructions", 3000)],
+        ["Preferred Language", spanish ? "Español (Spanish)" : "English"],
+      );
+    }
   } else if (type === "estimate") {
     const address = str(fd, "address", 200);
     const propertyType = str(fd, "propertyType", 40);
@@ -264,7 +293,7 @@ export async function POST(req: Request) {
   const blocked = limited();
   if (blocked) return blocked;
 
-  const id = newId(type === "booking" ? "b" : type === "estimate" ? "e" : "c");
+  const id = newId(type === "booking" ? "b" : type === "estimate" ? "e" : type === "quote" ? "q" : "c");
   const s = store();
   const photoKeys: string[] = [];
   const attachments: MailAttachment[] = [];
@@ -307,7 +336,9 @@ export async function POST(req: Request) {
     console.error("[submit] could not save submission", err);
   }
 
-  const label = type === "booking" ? "Booking Request" : type === "estimate" ? "Photo Estimate Request" : "Contact Message";
+  const zipShown = type === "quote" ? str(fd, "zip", 10) : "";
+  const label =
+    type === "booking" ? "Booking Request" : type === "estimate" ? "Photo Estimate Request" : type === "quote" ? "Quick Quote Request" : "Contact Message";
   const rows: [string, string][] = [
     ["Name", name],
     ["Phone", submission.phone],
@@ -321,7 +352,7 @@ export async function POST(req: Request) {
   const emailed = await sendMail({
     to: notifyAddress(),
     replyTo: email || undefined,
-    subject: `New ${label}: ${name}${city ? ` — ${city}` : ""}${spanish ? " (Español)" : ""}`,
+    subject: `New ${label}: ${name}${city || zipShown ? ` — ${city || zipShown}` : ""}${spanish ? " (Español)" : ""}`,
     html: emailLayout(
       `New ${label}`,
       `${escapeHtml(name)} submitted a ${label.toLowerCase()} on your website.${
@@ -356,27 +387,34 @@ export async function POST(req: Request) {
   if (email && type !== "contact") {
     const first = name.split(" ")[0];
     const booking = type === "booking";
+    const quote = type === "quote";
     const copy = spanish
       ? {
-          subject: `Recibimos su ${booking ? "solicitud de reservación" : "solicitud de estimado con fotos"} — ${SITE.name}`,
+          subject: `Recibimos su ${booking ? "solicitud de reservación" : quote ? "solicitud de cotización" : "solicitud de estimado con fotos"} — ${SITE.name}`,
           title: `¡Gracias, ${first}!`,
           intro: booking
             ? "Recibimos su solicitud de reservación. <strong>Todavía no es una cita confirmada</strong> — le llamaremos o le enviaremos un mensaje de texto pronto para confirmar la fecha, la hora de llegada, el equipo y el precio estimado."
-            : "Recibimos sus fotos. Nuestro equipo las revisará, le recomendará el equipo de limpieza adecuado, calculará cuánto tiempo tomará el trabajo y le enviará un precio estimado antes de programar.",
+            : quote
+              ? "Recibimos su solicitud de cotización. <strong>Todavía no es una cita confirmada</strong> — nos comunicaremos con usted pronto para confirmar los detalles, el equipo y el precio estimado antes de programar algo."
+              : "Recibimos sus fotos. Nuestro equipo las revisará, le recomendará el equipo de limpieza adecuado, calculará cuánto tiempo tomará el trabajo y le enviará un precio estimado antes de programar.",
           footer: `¿Preguntas? Llame o envíe un mensaje de texto al <a href="${SITE.phones.primary.tel}">${SITE.phones.primary.display}</a> o al <a href="${SITE.phones.secondary.tel}">${SITE.phones.secondary.display}</a>. ¡Hablamos español!<br/><em>Los tiempos y precios son estimados hasta ser revisados y aprobados.</em>`,
           text: `¡Gracias! Recibimos su solicitud y nos comunicaremos con usted pronto. Llame o envíe un texto al ${SITE.phones.primary.display}.`,
         }
       : {
-          subject: `We received your ${booking ? "booking request" : "photo estimate request"} — ${SITE.name}`,
+          subject: `We received your ${booking ? "booking request" : quote ? "quote request" : "photo estimate request"} — ${SITE.name}`,
           title: `Thank you, ${first}!`,
           intro: booking
             ? "We received your booking request. <strong>This is not yet a confirmed appointment</strong> — we'll call or text you shortly to confirm your date, arrival time, crew and estimated price."
-            : "We received your pictures. Our team will review them, recommend the right cleaning crew, estimate how long the job will take and send you an estimated price before scheduling.",
+            : quote
+              ? "We received your quote request. <strong>This is not yet a confirmed appointment</strong> — we'll contact you shortly to confirm the details, crew and estimated price before anything is scheduled."
+              : "We received your pictures. Our team will review them, recommend the right cleaning crew, estimate how long the job will take and send you an estimated price before scheduling.",
           footer: `Questions? Call or text <a href="${SITE.phones.primary.tel}">${SITE.phones.primary.display}</a> or <a href="${SITE.phones.secondary.tel}">${SITE.phones.secondary.display}</a>. We speak English &amp; Spanish.<br/><em>Times and prices are estimates until reviewed and approved.</em>`,
           text: `Thank you! We received your request and will contact you shortly. Call or text ${SITE.phones.primary.display}.`,
         };
     // Spanish customers get Spanish row labels/values too (the business copy stays English).
     const ES_LABELS: Record<string, string> = {
+      "Quote Type": "Tipo de cotización",
+      "Additional Requests": "Solicitudes adicionales",
       "Cleaning Service": "Servicio de limpieza",
       "Crew Size": "Tamaño del equipo",
       "Estimated Hours": "Horas estimadas",
@@ -400,6 +438,8 @@ export async function POST(req: Request) {
       switch (k) {
         case "Cleaning Service":
           return service ? (service.nameEs || service.name) : lookup([["Not sure — please recommend", "No estoy seguro — por favor recomienden"]], v);
+        case "Quote Type":
+          return v === "Custom quote" ? "Cotización personalizada" : "Estimado instantáneo por hora";
         case "Crew Size":
           return v.replace(/(\d+) cleaners/, "$1 profesionales");
         case "Estimated Price":

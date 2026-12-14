@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { store, type SubmissionStatus, type SubmissionType } from "@/lib/store";
 import { AdminHeader, fieldValue, formatWhen, StatusBadge, TYPE_LABEL, TypeBadge } from "../shared";
 
-const TYPES: SubmissionType[] = ["booking", "estimate", "contact"];
+const TYPES: SubmissionType[] = ["booking", "estimate", "quote", "contact"];
 const STATUSES: SubmissionStatus[] = ["new", "contacted", "scheduled", "completed", "declined"];
 
 export default async function RequestsPage({ searchParams }: PageProps<"/admin/requests">) {
@@ -25,7 +25,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/admin/r
 
   return (
     <>
-      <AdminHeader title="Requests" subtitle="Booking requests, photo estimates and contact messages from the website." />
+      <AdminHeader title="Requests" subtitle="Booking requests, quick quotes, photo estimates and contact messages from the website." />
       <div className="mb-4 flex flex-wrap gap-2">
         <FilterChip href={href({ type: undefined })} active={!type}>
           All types
@@ -74,7 +74,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/admin/r
                 </div>
                 <p className="mt-3 text-lg font-bold text-ink">{s.name}</p>
                 <p className="text-sm text-muted">
-                  {[s.phone, fieldValue(s, "Cleaning Service") || fieldValue(s, "Topic"), fieldValue(s, "City"), fieldValue(s, "Preferred Date")]
+                  {[s.phone, fieldValue(s, "Cleaning Service") || fieldValue(s, "Topic"), fieldValue(s, "City") || fieldValue(s, "ZIP"), fieldValue(s, "Preferred Date")]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

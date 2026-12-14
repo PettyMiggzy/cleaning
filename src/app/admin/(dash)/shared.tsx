@@ -20,6 +20,7 @@ export function Panel({ children, className = "" }: { children: ReactNode; class
 export const TYPE_LABEL: Record<SubmissionType, string> = {
   booking: "Booking",
   estimate: "Photo Estimate",
+  quote: "Quick Quote",
   contact: "Message",
 };
 

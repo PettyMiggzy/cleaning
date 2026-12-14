@@ -71,7 +71,7 @@ export type SiteSettings = {
   announcement?: string;
 };
 
-export type SubmissionType = "booking" | "estimate" | "contact";
+export type SubmissionType = "booking" | "estimate" | "quote" | "contact";
 export type SubmissionStatus = "new" | "contacted" | "scheduled" | "completed" | "declined";
 
 export type Submission = {

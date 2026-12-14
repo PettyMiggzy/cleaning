@@ -21,6 +21,7 @@ export default async function AdminHome() {
   const stats: { label: string; value: number; icon: IconName; href: string }[] = [
     { label: "New requests", value: newSubs.length, icon: "inbox", href: "/admin/requests?status=new" },
     { label: "Booking requests", value: subs.filter((x) => x.type === "booking").length, icon: "calendar", href: "/admin/requests?type=booking" },
+    { label: "Quick quotes", value: subs.filter((x) => x.type === "quote").length, icon: "calculator", href: "/admin/requests?type=quote" },
     { label: "Photo estimates", value: subs.filter((x) => x.type === "estimate").length, icon: "camera", href: "/admin/requests?type=estimate" },
     { label: "Reviews awaiting approval", value: pendingReviews.length, icon: "star", href: "/admin/reviews" },
   ];
@@ -28,7 +29,7 @@ export default async function AdminHome() {
   return (
     <>
       <AdminHeader title="Dashboard" subtitle="Welcome back, Emili ✨" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((st) => (
           <Link key={st.label} href={st.href} className="rounded-3xl border border-silver-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-soft">
             <span className="grid size-11 place-items-center rounded-2xl bg-plum-100 text-plum-700">
