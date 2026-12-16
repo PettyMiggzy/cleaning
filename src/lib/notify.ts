@@ -90,6 +90,35 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   }
 }
 
+/** Text-message alerts (Twilio). Active only when TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM and NOTIFY_TO (comma-separated numbers) are all set. */
+export function smsConfigured() {
+  return !!(process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_FROM && process.env.NOTIFY_TO);
+}
+
+export async function sendSms(body: string): Promise<boolean> {
+  if (!smsConfigured()) return false;
+  const sid = process.env.TWILIO_SID!;
+  const auth = Buffer.from(`${sid}:${process.env.TWILIO_TOKEN}`).toString("base64");
+  const numbers = process.env.NOTIFY_TO!.split(",").map((n) => n.trim()).filter(Boolean);
+  const results = await Promise.all(
+    numbers.map(async (to) => {
+      try {
+        const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+          method: "POST",
+          headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ From: process.env.TWILIO_FROM!, To: to, Body: body.slice(0, 600) }),
+        });
+        if (!res.ok) throw new Error(`Twilio ${res.status}: ${await res.text()}`);
+        return true;
+      } catch (err) {
+        console.error("[notify] failed to send text", err);
+        return false;
+      }
+    }),
+  );
+  return results.some(Boolean);
+}
+
 export function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }

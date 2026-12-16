@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { emailConfigured, notifyAddress } from "@/lib/notify";
+import { emailConfigured, notifyAddress, smsConfigured } from "@/lib/notify";
 import { SITE } from "@/lib/site";
 import { store, type SiteSettings } from "@/lib/store";
 import { saveSettings } from "../../actions";
@@ -54,6 +54,7 @@ export default async function AdminSettings() {
               ["Location", `${SITE.city}, ${SITE.state}`],
               ["Website", SITE.url],
               ["Notifications", emailConfigured() ? `Emails go to ${notifyAddress()}` : "Email not configured"],
+              ["Text alerts", smsConfigured() ? "On" : "Off (see README to turn on)"],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt className="font-semibold text-muted">{k}</dt>

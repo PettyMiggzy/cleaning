@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { AREA_NAMES } from "@/lib/areas";
 import { getAllServices, TAGS } from "@/lib/data";
-import { emailLayout, escapeHtml, notifyAddress, sendMail, type MailAttachment } from "@/lib/notify";
+import { emailLayout, escapeHtml, notifyAddress, sendMail, sendSms, type MailAttachment } from "@/lib/notify";
 import {
   ARRIVAL_OPTIONS,
   ARRIVAL_WINDOWS_SERVER,
@@ -143,6 +143,7 @@ export async function POST(req: Request) {
     } catch (err) {
       console.error("[submit] review save failed", err);
     }
+    await sendSms(`New ${review.rating}-star review from ${name} is waiting for your approval: ${SITE.url}/admin/reviews`);
     await sendMail({
       to: notifyAddress(),
       subject: `New ${review.rating}★ review from ${name} (awaiting approval)`,
@@ -349,6 +350,11 @@ export async function POST(req: Request) {
   const adminLink = `${SITE.url}/admin/requests/${id}`;
   const telDigits = submission.phone.replace(/\D/g, "");
 
+  const svcField = submission.fields.find(([k]) => k === "Cleaning Service")?.[1] ?? "";
+  const texted = await sendSms(
+    `New ${label}${spanish ? " (Espanol)" : ""}: ${name} ${submission.phone}${city || zipShown ? ` | ${city || zipShown}` : ""}${svcField ? ` | ${svcField}` : ""}${saved ? ` | ${adminLink}` : ""}`,
+  );
+
   const emailed = await sendMail({
     to: notifyAddress(),
     replyTo: email || undefined,
@@ -370,7 +376,7 @@ export async function POST(req: Request) {
 
   if (saved && emailed) await s.updateSubmission(id, { emailed: true }).catch(() => {});
 
-  if (!saved && !emailed) {
+  if (!saved && !emailed && !texted) {
     return json(
       {
         ok: false,
