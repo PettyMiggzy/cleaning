@@ -106,7 +106,7 @@ export async function sendSms(body: string): Promise<boolean> {
         const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
           method: "POST",
           headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ From: process.env.TWILIO_FROM!, To: to, Body: body.slice(0, 600) }),
+          body: new URLSearchParams({ From: process.env.TWILIO_FROM!, To: to, Body: `Emili's Cleaning: ${body.slice(0, 520)} Reply STOP to opt out.` }),
         });
         if (!res.ok) throw new Error(`Twilio ${res.status}: ${await res.text()}`);
         return true;
